@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Chimera</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+    :root {
+      --bg: #0a0a0a;
+      --panel: #111827;
+      --line: #30363d;
+      --accent: #58A6FF;
+      --accent2: #79c0ff;
+      --text: #e6edf3;
+      --danger: #f85149;
+      --green: #33ff33;
+    }
+
+    * { box-sizing: border-box; image-rendering: pixelated; -webkit-font-smoothing: none; border-radius: 0 !important; }
+    body {
+      margin: 0; min-height: 100vh; overflow-x: hidden;
+      background: var(--bg); color: var(--text); font-family: 'Press Start 2P', cursive;
+    }
+    .stage, .view { display: none; }
+    .active { display: block; }
+
+    /* Stage 1 */
+    #terminal-stage { min-height: 100vh; display: grid; place-items: center; position: relative; background: #0a0a0a; }
+    #terminal-cursor { width: 16px; height: 16px; background: #fff; animation: cursor-blink 1s infinite; }
+    #terminal-output {
+      position: absolute; top: 10vh; left: 10vw; right: 10vw;
+      font-family: 'VT323', monospace; font-size: 24px; color: var(--green);
+      text-shadow: 0 0 5px var(--green); white-space: pre-wrap;
+    }
+    @keyframes cursor-blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+    #pixel-dissolve-overlay {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; animation: pixel-dissolve 1.5s forwards;
+      background: rgba(0,0,0,.2);
+    }
+    #pixel-dissolve-overlay::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: radial-gradient(#fff 1px, transparent 1px);
+      background-size: 6px 6px; mix-blend-mode: screen; opacity: .35;
+    }
+    @keyframes pixel-dissolve { from {opacity:0;} to {opacity:1;} }
+
+    /* Stage 2 */
+    #creation-stage { min-height: 100vh; position: relative; overflow: hidden; }
+    #starfield-container, .starfield-layer { position: absolute; inset: 0; }
+    .starfield-layer {
+      background-image: radial-gradient(#9cc6ff 1px, transparent 1px), radial-gradient(#fff 1px, transparent 1px);
+      background-size: 60px 60px, 100px 100px; opacity: .35;
+    }
+    #starfield-back { animation: drift-back 10s linear infinite; }
+    #starfield-mid { animation: drift-mid 5s linear infinite; opacity: .5; }
+    #starfield-front { animation: drift-front 2.5s linear infinite; opacity: .75; }
+    @keyframes drift-back { from{transform:translateX(0)} to{transform:translateX(-120px)} }
+    @keyframes drift-mid { from{transform:translateX(0)} to{transform:translateX(-240px)} }
+    @keyframes drift-front { from{transform:translateX(0)} to{transform:translateX(-480px)} }
+
+    #creation-panel {
+      width: min(900px, 92vw); margin: 7vh auto; position: relative; z-index: 2; display: grid; gap: 24px; grid-template-columns: 180px 1fr;
+      background: rgba(20,20,40,.95); border: 3px solid var(--accent); box-shadow: 0 0 20px rgba(88,166,255,.5); padding: 24px;
+    }
+    #character-silhouette {
+      width: 150px; height: 150px; border: 2px solid var(--line); margin: auto;
+      animation: subtle-breathe 4s infinite;
+      display: flex; align-items: center; justify-content: center;
+      background: #0e1628;
+    }
+    #character-silhouette img, #mascot-bit img { width: 100%; height: 100%; object-fit: cover; }
+    @keyframes subtle-breathe { 0%,100%{transform:scale(1)} 50%{transform:scale(1.02)} }
+    .glow-active { animation: silhouette-glow-pulse 2s infinite !important; }
+    @keyframes silhouette-glow-pulse {
+      0%,100% { box-shadow: 0 0 10px #58A6FF; transform: scale(1); }
+      50% { box-shadow: 0 0 25px rgba(88,166,255,0); transform: scale(1.05); }
+    }
+
+    #genesis-form { display: grid; gap: 14px; }
+    .field-label { font-size: 10px; color: #9fb4d6; }
+    input, button { font-family: inherit; }
+    #genesis-form input {
+      width: 100%; padding: 10px; background: #0d1117; color: var(--text);
+      border: 2px solid #30363d;
+    }
+    #genesis-form input:focus { border-color: #58A6FF; outline: 1px solid white; }
+    #relationship-toggle {
+      width: 260px; border: 2px solid var(--accent); display: grid; grid-template-columns: 1fr 1fr; position: relative; cursor: pointer;
+      user-select: none;
+    }
+    #relationship-toggle span { padding: 10px; text-align: center; font-size: 10px; z-index: 1; }
+    .toggle-slider {
+      position: absolute; top: 0; left: 0; width: 50%; height: 100%; background: rgba(88,166,255,.25); transition: transform .3s ease;
+    }
+    #relationship-toggle[data-state="engaged"] .toggle-slider { transform: translateX(100%); }
+    #partner-name-field { display: none; opacity: 0; transition: opacity .5s ease-in-out; }
+    #partner-name-field.show { display: block; opacity: 1; }
+
+    #commence-protocol-btn {
+      padding: 14px 16px; border: 3px solid #79c0ff; color: #fff; background: #113055;
+      box-shadow: 0 5px 0 #0a1f37; cursor: pointer; animation: button-pulse-glow 2s infinite;
+    }
+    @keyframes button-pulse-glow {
+      0%,100%{ box-shadow: 0 0 0 rgba(121,192,255,.1), 0 5px 0 #0a1f37; border-color:#79c0ff; }
+      50%{ box-shadow: 0 0 18px rgba(121,192,255,.85), 0 5px 0 #0a1f37; border-color:#fff; }
+    }
+
+    /* Stage 3 Tour */
+    #tour-stage { min-height: 100vh; padding: 16px; background: #080c14; position: relative; overflow: hidden; }
+    #tour-dashboard {
+      border: 3px solid var(--line); padding: 16px; background: #0d1117; opacity: .95;
+    }
+    .tour-shell { display: grid; grid-template-columns: 280px 1fr; gap: 14px; }
+    #progress-core, #stat-cards, #protocols-nav { border: 3px solid #2a3340; padding: 16px; min-height: 120px; }
+    .tour-highlight { animation: neon-pulse .9s infinite; border-color: var(--accent) !important; }
+    @keyframes neon-pulse { 0%,100%{box-shadow:0 0 8px var(--accent);}50%{box-shadow:0 0 20px #fff;} }
+
+    #mascot-bit {
+      width: 64px; height: 64px; position: fixed; left: -100px; top: 45vh; z-index: 20;
+      image-rendering: pixelated;
+    }
+    #mascot-bit.fly-in { animation: mascot-fly-in-bob 2.8s forwards linear; }
+    @keyframes mascot-fly-in-bob {
+      from { transform: translateX(0) translateY(0); }
+      to { transform: translateX(800px) translateY(-5px); }
+    }
+    #speech-bubble {
+      position: fixed; left: min(65vw, 840px); top: 36vh; width: min(340px, 88vw);
+      background: #10192a; border: 3px solid var(--accent2); padding: 14px; z-index: 21; display: none;
+      font-family: 'VT323', monospace; font-size: 28px; transform: scale(0); transform-origin: left center;
+    }
+    #speech-bubble.show { display: block; animation: bubble-in .3s forwards; }
+    @keyframes bubble-in { from {transform:scale(0)} to {transform:scale(1)} }
+    #begin-mission-btn {
+      display: none; margin-top: 12px; padding: 12px; width: 100%; border: 3px solid #fff; background: #245c1f; color: #fff; cursor: pointer;
+    }
+    .boot-up-sequence * { animation: boot-flash .18s 1; }
+    @keyframes boot-flash { 50% { filter: brightness(2.8) saturate(0); } }
+
+    /* Main app */
+    #main-app { min-height: 100vh; background: #06080e; }
+    header { border-bottom: 3px solid #2b3442; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    #welcome-text { font-size: 11px; }
+    nav { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 3px solid #2b3442; flex-wrap: wrap; }
+    .nav-btn { border: 2px solid var(--line); background: #121821; color: #fff; padding: 9px 11px; cursor: pointer; }
+    .nav-btn.active { border-color: var(--accent); box-shadow: 0 0 10px rgba(88,166,255,.7); }
+    main { padding: 16px; }
+
+    #dashboard-view.active, #protocols-view.active, #roadmap-view.active, #settings-view.active { display: block; }
+    #dashboard-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    #progress-circle-container { border: 3px solid #2b3442; padding: 20px; display: grid; place-items: center; }
+    #progress-circle { width: 220px; aspect-ratio: 1; border-radius: 50% !important; border: 4px solid #2c3a4e; position: relative; display: grid; place-items: center; }
+    #progress-fill {
+      position: absolute; inset: 10px; border-radius: 50% !important;
+      background: conic-gradient(#58A6FF 0%, #010409 0%);
+      display: grid; place-items: center;
+    }
+    #streak-count { font-size: 28px; display:block; }
+    .streak-label { font-size: 10px; }
+
+    .energy-packet {
+      position: fixed; width: 12px; height: 12px; background: #79c0ff; border: 2px solid #fff;
+      box-shadow: 0 0 10px #79c0ff; z-index: 60; pointer-events: none; animation: energy-packet-flight .7s forwards ease-out;
+    }
+    @keyframes energy-packet-flight {
+      from { transform: translate(0,0) scale(1); opacity:1; }
+      to { transform: translate(-300px,100px) scale(0); opacity:0; }
+    }
+
+    .stat-cards-container { display: grid; gap: 10px; grid-template-columns: repeat(2,minmax(180px,1fr)); }
+    .stat-card { border: 3px solid #2b3442; padding: 12px; }
+    .xp-bar-outer { height: 16px; border: 2px solid #2b3442; background: #0a0f18; margin: 10px 0; }
+    .xp-bar-fill { height: 100%; width: 0%; background: #58A6FF; transition: width .8s cubic-bezier(0.4,0,0.2,1); }
+    .stat-card-xp-flash { animation: xp-flash .5s; }
+    @keyframes xp-flash { 50% { border-color: #fff; box-shadow: 0 0 16px #58A6FF; } }
+
+    #protocols-view section { border: 3px solid #2b3442; padding: 14px; margin-bottom: 14px; }
+    .task-item { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #212a36; }
+    .task-item input[type='checkbox'] { width: 18px; height: 18px; accent-color: #58A6FF; }
+    .info-btn { border: 2px solid #58A6FF; color: #58A6FF; background: transparent; width: 30px; height: 30px; cursor: pointer; }
+
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 100; align-items: center; justify-content: center; }
+    .modal-content { width: min(640px, 92vw); max-height: 84vh; overflow: auto; border: 3px solid #58A6FF; background: #0f1726; padding: 16px; position: relative; }
+    .modal-close-btn { position: absolute; right: 8px; top: 8px; border: 2px solid #fff; background: #201018; color:#fff; cursor:pointer; }
+    .pixelated-video { width: 100%; border: 2px solid #58A6FF; image-rendering: pixelated; }
+
+    #roadmap-timeline { display: flex; flex-wrap: wrap; gap: 12px; }
+    .roadmap-month { flex: 1 1 260px; border: 3px solid #2b3442; padding: 12px; transition: border-color .2s; }
+    .roadmap-month:hover { border-color: #79c0ff; }
+
+    #danger-zone { border: 3px solid #4b1b1b; padding: 16px; }
+    #reset-data-btn { border: 3px solid #f85149; background: #2a1010; color: #ffd8d6; padding: 12px; cursor: pointer; }
+    #reset-confirm-modal .modal-content { border-color: #f85149; }
+    .danger-actions { display: flex; gap: 10px; margin-top: 10px; }
+
+    #white-fade { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 300; transition: opacity .6s; }
+  </style>
+</head>
+<body>
+  <section id="terminal-stage" class="stage active"><div id="terminal-cursor"></div></section>
+
+  <section id="creation-stage" class="stage">
+    <div id="starfield-container">
+      <div id="starfield-back" class="starfield-layer"></div>
+      <div id="starfield-mid" class="starfield-layer"></div>
+      <div id="starfield-front" class="starfield-layer"></div>
+    </div>
+    <div id="creation-panel">
+      <div id="character-silhouette"><img alt="silhouette" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Crect width='150' height='150' fill='%230c1422'/%3E%3Ccircle cx='75' cy='52' r='26' fill='%232f4f76'/%3E%3Crect x='44' y='80' width='62' height='54' fill='%232f4f76'/%3E%3C/svg%3E" /></div>
+      <form id="genesis-form">
+        <div>
+          <label class="field-label" for="codename-input">CODENAME</label>
+          <input id="codename-input" required maxlength="18" placeholder="Operator Name" />
+        </div>
+        <div>
+          <label class="field-label" for="age-input">AGE</label>
+          <input id="age-input" type="number" min="1" max="120" placeholder="Optional" />
+        </div>
+        <div>
+          <label class="field-label" for="objective-input">PRIMARY OBJECTIVE</label>
+          <input id="objective-input" placeholder="What are you building?" />
+        </div>
+        <div>
+          <label class="field-label">RELATIONSHIP STATUS</label>
+          <div id="relationship-toggle" data-state="solo">
+            <div class="toggle-slider"></div><span>SOLO</span><span>ENGAGED</span>
+          </div>
+        </div>
+        <div id="partner-name-field"><label class="field-label" for="partner-name-input">PARTNER NAME</label><input id="partner-name-input" /></div>
+        <button id="commence-protocol-btn" type="submit">COMMENCE PROTOCOL</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="tour-stage" class="stage">
+    <div id="tour-dashboard">
+      <div class="tour-shell">
+        <div id="progress-core">Progress Core Replica</div>
+        <div>
+          <div id="stat-cards" style="margin-bottom:12px">Stat Cards Replica</div>
+          <div id="protocols-nav">Protocols Navigation Replica</div>
+        </div>
+      </div>
+    </div>
+    <div id="mascot-bit"><img alt="Bit mascot" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23111'/%3E%3Crect x='6' y='6' width='52' height='52' fill='%2358A6FF'/%3E%3Crect x='18' y='20' width='8' height='8' fill='white'/%3E%3Crect x='38' y='20' width='8' height='8' fill='white'/%3E%3Crect x='20' y='40' width='24' height='6' fill='%23000'/%3E%3C/svg%3E"></div>
+    <div id="speech-bubble"><div id="speech-text"></div><button id="begin-mission-btn">BEGIN MISSION</button></div>
+  </section>
+
+  <section id="main-app" class="stage">
+    <header><div>PROJECT CHIMERA</div><div id="welcome-text">Welcome back, Operator!</div></header>
+    <nav>
+      <button class="nav-btn active" data-view="dashboard-view">DASHBOARD</button>
+      <button class="nav-btn" data-view="protocols-view">PROTOCOLS</button>
+      <button class="nav-btn" data-view="roadmap-view">ROADMAP</button>
+      <button class="nav-btn" data-view="settings-view">SETTINGS</button>
+    </nav>
+    <main>
+      <div id="dashboard-view" class="view active">
+/workspace/Project-chimera$ /bin/bash -lc 'cat > index.html <<'"'"'HTML'"'"'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Chimera</title>
+  <style>
+    @import url('"'"'https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=VT323&display=swap'"'"');
+
+    :root {
+      --bg: #070b12;
+      --panel: #101928;
+      --panel-soft: #152238;
+      --line: #2e4362;
+      --text: #eaf2ff;
+      --muted: #95afd8;
+      --accent: #64c6ff;
+      --accent-2: #8fffba;
+      --danger: #ff5d6d;
+      --ok: #6cff8b;
+      --xp: #73bbff;
+      --pixel: '"'"'VT323'"'"', monospace;
+      --ui: '"'"'Orbitron'"'"', sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 20%, #111a2a 0%, #070b12 45%, #04060a 100%);
+      color: var(--text);
+      font-family: var(--ui);
+    }
+
+    .stage, .view { display: none; }
+    .stage.active, .view.active { display: block; }
+
+    .scanlines::before {
+      content: "";
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        transparent 0,
+        transparent 2px,
+        rgba(255,255,255,0.03) 3px,
+        transparent 4px
+      );
+      z-index: 999;
+      mix-blend-mode: soft-light;
+    }
+
+    /* Stage 1 */
+    #terminal-stage {
+      height: 100vh;
+      background: #0a0a0a;
+      color: #33ff66;
+      padding: 8vh 8vw;
+      position: relative;
+      font-family: var(--pixel);
+      font-size: 2rem;
+      letter-spacing: 1px;
+    }
+    #terminal-instruction { color: #91ffb2; opacity: .9; margin-bottom: 30px; }
+    #terminal-output { white-space: pre-line; line-height: 1.2; min-height: 260px; text-shadow: 0 0 8px #27ff60; }
+    .cursor {
+      display: inline-block;
+      width: 12px;
+      height: 24px;
+      background: #33ff66;
+      animation: blink 1s steps(1) infinite;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Stage 2 */
+    #creation-stage {
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      background: #03050a;
+    }
+    .star-layer {
+      position: absolute;
+      inset: -20%;
+      background-image: radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.8), transparent),
+                        radial-gradient(2px 2px at 70% 80%, rgba(153,208,255,.9), transparent),
+                        radial-gradient(1px 1px at 40% 60%, rgba(255,255,255,.6), transparent),
+                        radial-gradient(1px 1px at 85% 40%, rgba(176,255,230,.7), transparent);
+    }
+    .star-back { animation: driftA 55s linear infinite; opacity: .4; }
+    .star-mid { animation: driftB 35s linear infinite; opacity: .7; transform: scale(1.2); }
+    .star-front { animation: driftC 22s linear infinite; opacity: .95; transform: scale(1.4); }
+    @keyframes driftA { to { transform: translateX(-180px) translateY(90px); } }
+    @keyframes driftB { to { transform: scale(1.2) translateX(-300px) translateY(110px); } }
+    @keyframes driftC { to { transform: scale(1.4) translateX(-420px) translateY(190px); } }
+
+    #creation-panel {
+      position: relative;
+      z-index: 2;
+      width: min(930px, 92vw);
+      margin: 9vh auto;
+      border: 2px solid var(--line);
+      background: rgba(12, 20, 34, 0.92);
+      backdrop-filter: blur(3px);
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 24px;
+      padding: 24px;
+      box-shadow: 0 0 30px rgba(109, 184, 255, .25);
+    }
+    #silhouette {
+      border: 2px solid #40618d;
+      min-height: 320px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(180deg, #0a1525, #111e34);
+      transition: box-shadow .3s ease, transform .3s ease;
+    }
+    #silhouette.glow {
+      box-shadow: 0 0 25px rgba(115, 206, 255, .85);
+      transform: scale(1.02);
+    }
+    #silhouette::after {
+      content: "";
+      width: 120px;
+      height: 190px;
+      background: linear-gradient(180deg, #33507a, #213554);
+      clip-path: polygon(32% 0, 68% 0, 80% 18%, 80% 40%, 70% 60%, 70% 100%, 30% 100%, 30% 60%, 20% 40%, 20% 18%);
+      border: 2px solid #77b4ff;
+      filter: saturate(.8);
+    }
+
+    .form-title { margin-top: 0; font-size: 1.2rem; letter-spacing: 1.5px; color: var(--accent); }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: .75rem; color: var(--muted); margin-bottom: 6px; }
+    input, select, button {
+      width: 100%;
+      border: 2px solid #3a557e;
+      background: #071122;
+      color: var(--text);
+      padding: 12px;
+      font-family: var(--ui);
+    }
+    button {
+      cursor: pointer;
+      background: linear-gradient(90deg, #174175, #28589b);
+      font-weight: 700;
+      letter-spacing: .8px;
+    }
+    button:hover { filter: brightness(1.1); }
+
+    /* Stage 3 */
+    #tutorial-stage {
+      height: 100vh;
+      position: relative;
+      padding: 18px;
+      background-size: cover;
+      background-position: center;
+      overflow: hidden;
+    }
+    #tutorial-ui-shell {
+      border: 2px solid rgba(205, 231, 255, .5);
+      background: rgba(8, 18, 33, .78);
+      height: calc(100vh - 36px);
+      padding: 14px;
+      display: grid;
+      grid-template-rows: 70px 1fr;
+      gap: 12px;
+    }
+    #tutorial-header, #tutorial-panels {
+      border: 2px dashed rgba(147, 197, 255, .45);
+      padding: 10px;
+      position: relative;
+    }
+    #tutorial-panels { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+    .tutorial-card { border: 2px solid rgba(165, 214, 255, .45); padding: 10px; }
+    .highlight-target {
+      box-shadow: 0 0 0 3px rgba(170,224,255,.9), 0 0 18px rgba(115,210,255,.9);
+      animation: pulseHighlight 1s ease infinite;
+    }
+    @keyframes pulseHighlight { 50% { box-shadow: 0 0 0 1px rgba(170,224,255,.7), 0 0 30px rgba(115,210,255,.9); } }
+
+    /* Provided mascot structure */
+    #mascot-container { z-index: 30; }
+    #speech-bubble { color: white; }
+    #mascot-bit { width: 120px; filter: drop-shadow(0 0 12px rgba(110,215,255,.8)); }
+    .mascot-idle { animation: bob 1.5s ease-in-out infinite; }
+    .fly-in { animation: flyIn 1s ease-out forwards; }
+    @keyframes bob { 50% { transform: translateY(-6px);} }
+    @keyframes flyIn {
+      from { transform: translateX(-300px) rotate(-8deg); opacity: 0; }
+      to { transform: translateX(0) rotate(0); opacity: 1; }
+    }
+
+    /* Main app */
+    #main-app { height: 100vh; padding: 14px; }
+    .app-shell {
+      height: 100%;
+      border: 2px solid var(--line);
+      background: rgba(10, 18, 31, .95);
+      display: grid;
+      grid-template-rows: 68px 64px 1fr;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--line);
+      padding: 0 16px;
+    }
+    header h1 { margin: 0; font-size: 1rem; letter-spacing: 1px; }
+    #header-meta { font-size: .75rem; color: var(--muted); display: flex; gap: 12px; }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      border-bottom: 2px solid var(--line);
+      padding: 10px;
+    }
+    .nav-btn {
+      background: #0b1a30;
+      color: #b8d8ff;
+      border: 2px solid #37547e;
+      padding: 10px;
+      font-size: .72rem;
+    }
+    .nav-btn.active { border-color: var(--accent); color: white; box-shadow: inset 0 0 14px rgba(106, 185, 255,.3); }
+    main { padding: 12px; overflow: hidden; }
+    .view { height: 100%; overflow: auto; }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      height: 100%;
+    }
+    .panel {
+      border: 2px solid #355078;
+      background: var(--panel);
+      padding: 14px;
+    }
+    .circle-wrap { display: grid; place-items: center; padding-top: 12px; }
+    .progress-ring { width: 220px; height: 220px; position: relative; }
+    .progress-ring svg { transform: rotate(-90deg); }
+    .progress-label { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: .85rem; }
+
+    .stat-cards { display: grid; grid-template-columns: repeat(2,minmax(180px,1fr)); gap: 10px; }
+    .stat-card { border: 2px solid #3b5985; padding: 10px; background: var(--panel-soft); }
+    .mini { color: var(--muted); font-size: .7rem; }
+
+    .quest-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .quest-col { border: 2px solid #355078; background: var(--panel); padding: 10px; }
+    .quest-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      align-items: start;
+      border-bottom: 1px solid #284162;
+      padding: 8px 0;
+    }
+    .quest-desc { font-size: .68rem; color: #bdd7ff; opacity: .95; }
+    .info-btn { width: 32px; height: 32px; font-weight: 700; padding: 0; }
+
+    #roadmap-scroll {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(280px, 350px);
+      gap: 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      height: 100%;
+      padding-bottom: 4px;
+    }
+    .road-item { border: 2px solid #436791; background: #13243d; padding: 12px; }
+    .road-item h3 { margin: 6px 0; font-size: .9rem; }
+    .road-item p { font-size: .75rem; color: #d4e8ff; }
+    .road-item ul { margin: 8px 0 0 18px; padding: 0; font-size: .72rem; color: #c4dcff; }
+
+    #profile-view {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    #profile-view.active { display: flex; }
+    .pixel-skin {
+      position: absolute;
+      inset: 0;
+      background-image: url('"'"'https://media.giphy.com/media/3o7TKMt1VVNkHV2PaE/giphy.gif'"'"');
+      background-size: cover;
+      background-position: center;
+      opacity: .18;
+      filter: saturate(1.2) contrast(1.1);
+    }
+    .profile-card {
+      position: relative;
+      z-index: 2;
+      width: min(900px, 95%);
+      border: 2px solid #66a9ff;
+      background: rgba(9, 18, 31, .92);
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 16px;
+      padding: 16px;
+    }
+    .profile-pic {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      border: 4px solid #7bc0ff;
+      margin: 0 auto;
+      background-size: cover;
+      background-position: center;
+      background-image: linear-gradient(45deg, #142338, #0b1524);
+    }
+
+    .stats-list { margin-top: 10px; display: grid; gap: 8px; }
+    .stat-row { border: 1px solid #3a5d86; padding: 8px; font-size: .72rem; }
+    .bar { height: 9px; background: #0b1626; border: 1px solid #3d6594; margin-top: 6px; }
+    .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #62bdff, #7cffc0); width: 0; }
+
+    .setting-row { margin-bottom: 12px; max-width: 500px; }
+    .danger { background: #34101a; border-color: #a24055; }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.72);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal.show { display: flex; }
+    .modal-card { width: min(560px, 92vw); border: 2px solid #6dafff; background: #101d31; padding: 14px; }
+
+    #levelup-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(164,230,255,.28), rgba(0,0,0,.9));
+      display: none;
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      animation: levelPulse 1.2s ease;
+    }
+    #levelup-overlay.show { display: flex; }
+    #levelup-overlay h2 { font-size: 3rem; margin: 0 0 12px; color: #b9e9ff; text-shadow: 0 0 20px #68d2ff; }
+    @keyframes levelPulse { from { opacity: 0; transform: scale(1.05);} to { opacity: 1; transform: scale(1);} }
+
+    @media (max-width: 900px) {
+      #creation-panel { grid-template-columns: 1fr; margin-top: 6vh; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .quest-columns { grid-template-columns: 1fr; }
+      nav { grid-template-columns: repeat(3,1fr); }
+      .profile-card { grid-template-columns: 1fr; text-align: center; }
+      #roadmap-scroll {
+        display: block;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+      .road-item { margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body class="scanlines">
+  <section id="terminal-stage" class="stage active">
+    <div id="terminal-instruction">CLICK ANYWHERE TO INITIALIZE THE GENESIS SEQUENCE</div>
+    <div id="terminal-output"></div><span class="cursor"></span>
+  </section>
+
+  <section id="creation-stage" class="stage">
+    <div class="star-layer star-back"></div>
+    <div class="star-layer star-mid"></div>
+    <div class="star-layer star-front"></div>
+
+    <div id="creation-panel">
+      <div id="silhouette"></div>
+      <form id="creation-form">
+        <h2 class="form-title">Character Creation Sanctum</h2>
+        <div class="field">
+          <label for="codename">Codename</label>
+          <input id="codename" maxlength="20" required placeholder="Enter codename" />
+        </div>
+        <div class="field">
+          <label for="relationship">Relationship Status</label>
+          <select id="relationship">
+            <option value="solo">Solo</option>
+            <option value="partnered">Partnered</option>
+          </select>
+        </div>
+        <button type="submit">COMMENCE PROTOCOL</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="tutorial-stage" class="stage">
+    <div id="tutorial-ui-shell">
+      <div id="tutorial-header">Header + XP + Streak will appear here.</div>
+      <div id="tutorial-panels">
+        <div id="tutorial-dashboard" class="tutorial-card">Dashboard view preview</div>
+        <div id="tutorial-nav" class="tutorial-card">Navigation + quests preview</div>
+      </div>
+    </div>
+
+    <div id="mascot-container" style="position: absolute; bottom: 40px; left: 20px; display: flex; flex-direction: column; align-items: center;">
+      <div id="speech-bubble" style="display: none; margin-bottom: 10px; width: 250px; padding: 15px; background-image: url('"'"'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAZElEQVR42mNgoBv4z8DA8J+BhYHhPzT+//8fYGBgYJwHYrD4j8QGxv8ZGBiMDAwM/0dGxv9hYGBg+E8wMDAwMDD8n4GBgYHhP0MDAwPDf2A4gA6MwMDA8J+BgYGB4T8DAwMDAx8AAAwJ3h9HnqjNQAAAABJRU5ErkJggg=='"'"'); background-size: 100% 100%; color: white; font-family: '"'"'VT323'"'"', monospace; font-size: 18px; text-align: center; position: relative;">
+        <p id="speech-bubble-text" style="margin: 0;"></p>
+      </div>
+      <img id="mascot-bit" class="mascot-idle" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOEAAADhCAYAAAA+s9J6AAABQElEQVR4nO3SMQ0AAAgDIN8/9K2hAQQYfR2mQJ3P7gMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPBvAc8AAQABkN8U7QAAAABJRU5ErkJggg==" alt="Bit" style="width:120px;" />
+    </div>
+  </section>
+
+  <section id="main-app" class="stage">
+    <div class="app-shell">
+      <header>
+        <h1>PROJECT CHIMERA</h1>
+        <div id="header-meta"><span id="header-codename">CODENAME: --</span><span id="header-level">LVL 1</span><span id="header-streak">STREAK 0</span></div>
+      </header>
+      <nav>
+        <button class="nav-btn active" data-view="dashboard-view">Dashboard</button>
+        <button class="nav-btn" data-view="quests-view">Quests</button>
+        <button class="nav-btn" data-view="roadmap-view">Roadmap</button>
+        <button class="nav-btn" data-view="profile-view">Profile</button>
+        <button class="nav-btn" data-view="settings-view">Settings</button>
+      </nav>
+      <main>
+        <section id="dashboard-view" class="view active">
+          <div class="dashboard-grid">
+            <div class="panel">
+              <h3>Core Progress</h3>
+              <div class="circle-wrap">
+                <div class="progress-ring">
+                  <svg width="220" height="220">
+                    <circle cx="110" cy="110" r="90" stroke="#27466e" stroke-width="16" fill="none"></circle>
+                    <circle id="xp-ring" cx="110" cy="110" r="90" stroke="#7ec8ff" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="565" stroke-dashoffset="565"></circle>
+                  </svg>
+                  <div class="progress-label"><div><div id="dash-level">LEVEL 1</div><div class="mini" id="dash-xp">0 / 100 XP</div></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Stats</h3>
+              <div id="stat-cards" class="stat-cards"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="quests-view" class="view">
+          <div class="quest-columns">
+            <div id="daily-quests" class="quest-col"><h3>Daily Quests</h3><div id="daily-list"></div></div>
+            <div id="side-quests" class="quest-col"><h3>Side Quests</h3><div id="side-list"></div></div>
+          </div>
+        </section>
+
+        <section id="roadmap-view" class="view">
+          <div id="roadmap-scroll"></div>
+        </section>
+
+        <section id="profile-view" class="view">
+          <div class="pixel-skin"></div>
+          <div class="profile-card">
+            <div>
+              <div id="profile-picture" class="profile-pic"></div>
+              <p id="profile-codename">Codename</p>
+            </div>
+            <div>
+              <h3>Operator Profile</h3>
+              <p id="profile-summary"></p>
+              <div id="profile-stats" class="stats-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="settings-view" class="view">
+          <div class="panel">
+            <h3>Settings</h3>
+            <div class="setting-row"><button id="change-pfp-btn">Change Profile Picture</button><input id="pfp-input" type="file" accept="image/*" hidden /></div>
+            <div class="setting-row"><button id="toggle-audio-btn">Toggle Sound: ON</button></div>
+            <div class="setting-row"><button id="reset-btn" class="danger">Reset All Data</button></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </section>
+
+  <div id="quest-modal" class="modal"><div class="modal-card"><h3 id="modal-title"></h3><p id="modal-body"></p><button id="close-modal">Close</button></div></div>
+
+  <div id="levelup-overlay"><div><h2>LEVEL UP!</h2><p id="levelup-message">Bit: Outstanding growth, Operator.</p></div></div>
+
+  <script>
+    const StateManager = {
+      getState(key, defaultValue) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw !== null ? JSON.parse(raw) : defaultValue;
+        } catch (_) {
+          return defaultValue;
+        }
+      },
+      setState(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
+      clearAll() { localStorage.clear(); }
+    };
+
+    const questData = [
+      { id: '"'"'q1'"'"', name: '"'"'Hydration Protocol'"'"', type: '"'"'daily'"'"', xpReward: 25, statType: '"'"'discipline'"'"', description: '"'"'Drink at least 2 liters of water and log completion.'"'"' },
+      { id: '"'"'q2'"'"', name: '"'"'Motion Burst'"'"', type: '"'"'daily'"'"', xpReward: 35, statType: '"'"'physique'"'"', description: '"'"'Perform a 20-minute movement session: walk, run, or mobility flow.'"'"' },
+      { id: '"'"'q3'"'"', name: '"'"'Deep Work Block'"'"', type: '"'"'daily'"'"', xpReward: 40, statType: '"'"'intellect'"'"', description: '"'"'Complete one uninterrupted 45-minute focus block on your primary objective.'"'"' },
+      { id: '"'"'q4'"'"', name: '"'"'Reflection Log'"'"', type: '"'"'daily'"'"', xpReward: 20, statType: '"'"'awareness'"'"', description: '"'"'Write a short reflection on wins, setbacks, and next action.'"'"' },
+      { id: '"'"'q5'"'"', name: '"'"'Social Ping'"'"', type: '"'"'daily'"'"', xpReward: 15, statType: '"'"'charisma'"'"', description: '"'"'Send one thoughtful message to a friend, mentor, or ally.'"'"' },
+      { id: '"'"'q6'"'"', name: '"'"'Build a Habit Stack'"'"', type: '"'"'side'"'"', xpReward: 75, statType: '"'"'discipline'"'"', description: '"'"'Design and execute a 3-step morning or evening routine for two days.'"'"' },
+      { id: '"'"'q7'"'"', name: '"'"'Skill Forge'"'"', type: '"'"'side'"'"', xpReward: 100, statType: '"'"'intellect'"'"', description: '"'"'Study and apply one advanced concept related to your craft.'"'"' },
+      { id: '"'"'q8'"'"', name: '"'"'Courage Challenge'"'"', type: '"'"'side'"'"', xpReward: 90, statType: '"'"'charisma'"'"', description: '"'"'Do one action outside your comfort zone and report the result.'"'"' }
+    ];
+
+    const roadmapItems = [
+      { icon: '"'"'🧬'"'"', title: '"'"'Phase I: Genesis'"'"', description: '"'"'Install identity, establish repeatable routines, and track daily output.'"'"', goals: ['"'"'Codename registered'"'"', '"'"'Daily loop activated'"'"', '"'"'First streak initiated'"'"'] },
+      { icon: '"'"'⚙️'"'"', title: '"'"'Phase II: Stabilization'"'"', description: '"'"'Tune workload, increase consistency, and add accountability loops.'"'"', goals: ['"'"'5+ day streak'"'"', '"'"'2 side quests complete'"'"', '"'"'Weekly review ritual'"'"'] },
+      { icon: '"'"'🚀'"'"', title: '"'"'Phase III: Ascension'"'"', description: '"'"'Compound gains with deeper projects and measurable stat growth.'"'"', goals: ['"'"'Level 5 milestone'"'"', '"'"'Roadmap checkpoint review'"'"', '"'"'Profile refinement'"'"'] }
+    ];
+
+    const defaultProfilePicture = '"'"'data:image/svg+xml;base64,'"'"' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" x2="1"><stop stop-color="#1b2a43"/><stop offset="1" stop-color="#2f4c77"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="150" cy="110" r="52" fill="#7fb8ff"/><rect x="95" y="170" width="110" height="90" fill="#7fb8ff"/></svg>`);
+
+    const defaultState = {
+      chimeraGenesisComplete: false,
+      chimeraUserProfile: { codename: '"'"'Operator'"'"', relationship: '"'"'solo'"'"', profilePicture: defaultProfilePicture },
+      chimeraTotalXP: 0,
+      chimeraStatXP: { physique: 0, discipline: 0, intellect: 0, awareness: 0, charisma: 0 },
+      chimeraQuestCompletions: {},
+      chimeraDailyProgress: {},
+      chimeraAudioEnabled: true
+    };
+
+    const state = {
+      profile: StateManager.getState('"'"'chimeraUserProfile'"'"', defaultState.chimeraUserProfile),
+      totalXP: StateManager.getState('"'"'chimeraTotalXP'"'"', 0),
+      statXP: StateManager.getState('"'"'chimeraStatXP'"'"', defaultState.chimeraStatXP),
+      completions: StateManager.getState('"'"'chimeraQuestCompletions'"'"', {}),
+      dailyProgress: StateManager.getState('"'"'chimeraDailyProgress'"'"', {}),
+      genesisComplete: StateManager.getState('"'"'chimeraGenesisComplete'"'"', false),
+      audioEnabled: StateManager.getState('"'"'chimeraAudioEnabled'"'"', true)
+    };
+
+    const ui = {
+      terminalStage: document.getElementById('"'"'terminal-stage'"'"'),
+      creationStage: document.getElementById('"'"'creation-stage'"'"'),
+      tutorialStage: document.getElementById('"'"'tutorial-stage'"'"'),
+      mainApp: document.getElementById('"'"'main-app'"'"')
+    };
+
+    const A = (() => {
+      let ctx;
+      function tone(f=440,d=0.08,t='"'"'square'"'"',v=0.03){
+        if(!state.audioEnabled) return;
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type=t; o.frequency.value=f; g.gain.value=v;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d); o.stop(ctx.currentTime + d);
+      }
+      return { click:()=>tone(700,.05), complete:()=>{tone(920,.08);setTimeout(()=>tone(1200,.12,'"'"'triangle'"'"'),80);}, level:()=>{tone(660,.1);setTimeout(()=>tone(990,.14),100);setTimeout(()=>tone(1320,.18),220);} };
+    })();
+
+    function saveState() {
+      StateManager.setState('"'"'chimeraUserProfile'"'"', state.profile);
+      StateManager.setState('"'"'chimeraTotalXP'"'"', state.totalXP);
+      StateManager.setState('"'"'chimeraStatXP'"'"', state.statXP);
+      StateManager.setState('"'"'chimeraQuestCompletions'"'"', state.completions);
+      StateManager.setState('"'"'chimeraDailyProgress'"'"', state.dailyProgress);
+      StateManager.setState('"'"'chimeraGenesisComplete'"'"', state.genesisComplete);
+      StateManager.setState('"'"'chimeraAudioEnabled'"'"', state.audioEnabled);
+    }
+
+    function getLevelInfo(totalXP) {
+      let level = 1;
+      let remaining = totalXP;
+      while (remaining >= level * 100) { remaining -= level * 100; level++; }
+      return { level, currentXPInLevel: remaining, nextLevelXP: level * 100 };
+    }
+
+    function statLevel(statXp) {
+      const lvl = Math.floor(statXp / 100) + 1;
+      const current = statXp % 100;
+      return { lvl, current, next: 100 };
+    }
+
+    function dateKey(d = new Date()) { return d.toISOString().slice(0,10); }
+
+    function calculateStreak() {
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      let mostRecent = null;
+      for (let i=0;i<365;i++) {
+        const check = new Date(today);
+        check.setDate(today.getDate() - i);
+        const key = dateKey(check);
+        if ((state.dailyProgress[key] || 0) > 0) { mostRecent = check; break; }
+      }
+      if (!mostRecent) return 0;
+      let streak = 0;
+      for (let i=0;i<365;i++) {
+        const check = new Date(mostRecent);
+        check.setDate(mostRecent.getDate() - i);
+        const key = dateKey(check);
+        if ((state.dailyProgress[key] || 0) > 0) streak++;
+        else break;
+      }
+      return streak;
+    }
+
+    function openStage(id) {
+      document.querySelectorAll('"'"'.stage'"'"').forEach(s => s.classList.remove('"'"'active'"'"'));
+      document.getElementById(id).classList.add('"'"'active'"'"');
+    }
+
+    function runTerminalStage() {
+      const lines = ['"'"'> INITIALIZATING CHIMERA PROTOCOL...'"'"', '"'"'> SCANNING FOR SUBJECT...'"'"', '"'"'> SUBJECT FOUND. AWAITING INPUT..'"'"'];
+      const out = document.getElementById('"'"'terminal-output'"'"');
+      let started = false;
+      ui.terminalStage.addEventListener('"'"'click'"'"', async () => {
+        if (started) return;
+        started = true;
+        document.getElementById('"'"'terminal-instruction'"'"').textContent = '"'"''"'"';
+        for (const line of lines) {
+          await typeLine(out, line + '"'"'\n'"'"');
+          await wait(450);
+        }
+        await wait(500);
+        openStage('"'"'creation-stage'"'"');
+      });
+    }
+
+    async function typeLine(el, text) {
+      for (const c of text) {
+        el.textContent += c;
+        await wait(25);
+      }
+    }
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+
+    function setupCreationStage() {
+      const form = document.getElementById('"'"'creation-form'"'"');
+      const codename = document.getElementById('"'"'codename'"'"');
+      const relationship = document.getElementById('"'"'relationship'"'"');
+      const silhouette = document.getElementById('"'"'silhouette'"'"');
+      codename.addEventListener('"'"'input'"'"', () => silhouette.classList.toggle('"'"'glow'"'"', codename.value.trim().length > 0));
+      form.addEventListener('"'"'submit'"'"', (e) => {
+        e.preventDefault();
+        state.profile.codename = codename.value.trim() || '"'"'Operator'"'"';
+        state.profile.relationship = relationship.value;
+        saveState();
+        beginTutorial();
+      });
+    }
+
+    async function beginTutorial() {
+      openStage('"'"'tutorial-stage'"'"');
+      document.body.style.backgroundImage = "url('"'"'https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExemo5Y3cybmY1N28yZWZmdzdjOWZtZnVvaWlobDFqcXBpd2Vmb2dkcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/LoBwYBdIztLgIYujMC/giphy.gif'"'"')";
+      document.body.style.backgroundSize = '"'"'cover'"'"';
+      document.body.style.backgroundPosition = '"'"'center'"'"';
+      const bubble = document.getElementById('"'"'speech-bubble'"'"');
+      const text = document.getElementById('"'"'speech-bubble-text'"'"');
+      const mascot = document.getElementById('"'"'mascot-bit'"'"');
+      mascot.classList.add('"'"'fly-in'"'"');
+      bubble.style.display = '"'"'block'"'"';
+      const steps = [
+        { target: '"'"'tutorial-header'"'"', msg: '"'"'Yo, I\'"'"'m Bit. This header tracks codename, level, and streak.'"'"' },
+        { target: '"'"'tutorial-dashboard'"'"', msg: '"'"'This zone is your command dashboard. Monitor progress and stats.'"'"' },
+        { target: '"'"'tutorial-nav'"'"', msg: '"'"'Use navigation to switch views. Questing drives your evolution.'"'"' },
+        { target: null, msg: '"'"'Tutorial complete. Entering main application...'"'"' }
+      ];
+      for (const step of steps) {
+        document.querySelectorAll('"'"'.highlight-target'"'"').forEach(el => el.classList.remove('"'"'highlight-target'"'"'));
+        if (step.target) document.getElementById(step.target).classList.add('"'"'highlight-target'"'"');
+        text.textContent = '"'"''"'"';
+        await typeLine(text, step.msg);
+        await wait(1400);
+      }
+      state.genesisComplete = true;
+      saveState();
+      launchMainApp();
+    }
+
+    function launchMainApp() {
+      document.body.style.backgroundImage = '"'"''"'"';
+      openStage('"'"'main-app'"'"');
+      renderRoadmap();
+      renderQuests();
+      bindNav();
+      bindSettings();
+      updateUI();
+    }
+
+    function bindNav() {
+      document.querySelectorAll('"'"'.nav-btn'"'"').forEach(btn => {
+        btn.onclick = () => {
+          A.click();
+          document.querySelectorAll('"'"'.nav-btn'"'"').forEach(b => b.classList.remove('"'"'active'"'"'));
+          btn.classList.add('"'"'active'"'"');
+          const target = btn.dataset.view;
+          document.querySelectorAll('"'"'.view'"'"').forEach(v => v.classList.remove('"'"'active'"'"'));
+          document.getElementById(target).classList.add('"'"'active'"'"');
+        };
+      });
+    }
+
+    function renderRoadmap() {
+      const wrap = document.getElementById('"'"'roadmap-scroll'"'"');
+      wrap.innerHTML = roadmapItems.map(item => `
+        <article class="road-item">
+          <div>${item.icon}</div>
+          <h3>${item.title}</h3>
+          <p>${item.description}</p>
+          <ul>${item.goals.map(g => `<li>${g}</li>`).join('"'"''"'"')}</ul>
+        </article>
+      `).join('"'"''"'"');
+    }
+
+    function questCard(q) {
+      const checked = !!state.completions[q.id];
+      return `
+        <div class="quest-item">
+          <input type="checkbox" data-quest="${q.id}" ${checked ? '"'"'checked'"'"' : '"'"''"'"'}>
+          <div>
+            <div>${q.name} <span class="mini">(+${q.xpReward} XP)</span></div>
+            <div class="quest-desc">${q.description}</div>
+          </div>
+          <button class="info-btn" data-info="${q.id}">i</button>
+        </div>
+      `;
+    }
+
+    function renderQuests() {
+      document.getElementById('"'"'daily-list'"'"').innerHTML = questData.filter(q => q.type === '"'"'daily'"'"').map(questCard).join('"'"''"'"');
+      document.getElementById('"'"'side-list'"'"').innerHTML = questData.filter(q => q.type === '"'"'side'"'"').map(questCard).join('"'"''"'"');
+
+      document.querySelectorAll('"'"'input[data-quest]'"'"').forEach(box => {
+        box.onchange = () => onQuestToggle(box.dataset.quest, box.checked);
+      });
+      document.querySelectorAll('"'"'button[data-info]'"'"').forEach(btn => {
+        btn.onclick = () => openQuestModal(btn.dataset.info);
+      });
+    }
+
+    function onQuestToggle(id, checked) {
+      const q = questData.find(x => x.id === id);
+      if (!q) return;
+      const wasChecked = !!state.completions[id];
+      if (checked === wasChecked) return;
+
+      state.completions[id] = checked;
+      const delta = checked ? q.xpReward : -q.xpReward;
+      const prevLevel = getLevelInfo(state.totalXP).level;
+      state.totalXP = Math.max(0, state.totalXP + delta);
+      state.statXP[q.statType] = Math.max(0, (state.statXP[q.statType] || 0) + delta);
+
+      const today = dateKey();
+      state.dailyProgress[today] = Math.max(0, (state.dailyProgress[today] || 0) + (checked ? 1 : -1));
+
+      if (checked) A.complete();
+      const newLevel = getLevelInfo(state.totalXP).level;
+      if (newLevel > prevLevel) showLevelUp(newLevel);
+
+      saveState();
+      updateUI();
+      renderQuests();
+    }
+
+    function openQuestModal(id) {
+      const q = questData.find(x => x.id === id);
+      if (!q) return;
+      document.getElementById('"'"'modal-title'"'"').textContent = `${q.name} · ${q.xpReward} XP`;
+      document.getElementById('"'"'modal-body'"'"').textContent = `${q.description} (Stat Focus: ${q.statType})`;
+      document.getElementById('"'"'quest-modal'"'"').classList.add('"'"'show'"'"');
+    }
+
+    document.getElementById('"'"'close-modal'"'"').onclick = () => document.getElementById('"'"'quest-modal'"'"').classList.remove('"'"'show'"'"');
+
+    function showLevelUp(level) {
+      A.level();
+      const overlay = document.getElementById('"'"'levelup-overlay'"'"');
+      document.getElementById('"'"'levelup-message'"'"').textContent = `Bit: Incredible. You'"'"'ve reached Level ${level}!`;
+      overlay.classList.add('"'"'show'"'"');
+      setTimeout(() => overlay.classList.remove('"'"'show'"'"'), 1700);
+    }
+
+    function updateUI() {
+      const info = getLevelInfo(state.totalXP);
+      const streak = calculateStreak();
+      document.getElementById('"'"'header-codename'"'"').textContent = `CODENAME: ${state.profile.codename}`;
+      document.getElementById('"'"'header-level'"'"').textContent = `LVL ${info.level}`;
+      document.getElementById('"'"'header-streak'"'"').textContent = `STREAK ${streak}`;
+      document.getElementById('"'"'dash-level'"'"').textContent = `LEVEL ${info.level}`;
+      document.getElementById('"'"'dash-xp'"'"').textContent = `${info.currentXPInLevel} / ${info.nextLevelXP} XP`;
+
+      const ring = document.getElementById('"'"'xp-ring'"'"');
+      const c = 565;
+      ring.style.strokeDashoffset = String(c - ((info.currentXPInLevel / info.nextLevelXP) * c));
+
+      const stats = Object.entries(state.statXP);
+      document.getElementById('"'"'stat-cards'"'"').innerHTML = stats.map(([k,v]) => `<div class="stat-card"><div>${k.toUpperCase()}</div><div class="mini">${v} XP</div></div>`).join('"'"''"'"');
+
+      document.getElementById('"'"'profile-picture'"'"').style.backgroundImage = `url('"'"'${state.profile.profilePicture || defaultProfilePicture}'"'"')`;
+      document.getElementById('"'"'profile-codename'"'"').textContent = state.profile.codename;
+      document.getElementById('"'"'profile-summary'"'"').textContent = `Level ${info.level} • Total XP ${state.totalXP} • Current streak ${streak} days`;
+      document.getElementById('"'"'profile-stats'"'"').innerHTML = stats.map(([k,v]) => {
+        const s = statLevel(v);
+        return `<div class="stat-row"><strong>${k.toUpperCase()}</strong> · Lvl ${s.lvl}<div class="bar"><span style="width:${s.current}%"></span></div><div class="mini">${s.current}/${s.next} XP to next stat level</div></div>`;
+      }).join('"'"''"'"');
+
+      document.getElementById('"'"'toggle-audio-btn'"'"').textContent = `Toggle Sound: ${state.audioEnabled ? '"'"'ON'"'"' : '"'"'OFF'"'"'}`;
+    }
+
+    function bindSettings() {
+      document.getElementById('"'"'change-pfp-btn'"'"').onclick = () => document.getElementById('"'"'pfp-input'"'"').click();
+      document.getElementById('"'"'pfp-input'"'"').addEventListener('"'"'change'"'"', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.profile.profilePicture = reader.result;
+          saveState();
+          updateUI();
+        };
+        reader.readAsDataURL(file);
+      });
+      document.getElementById('"'"'toggle-audio-btn'"'"').onclick = () => {
+        state.audioEnabled = !state.audioEnabled;
+        saveState();
+        updateUI();
+      };
+      document.getElementById('"'"'reset-btn'"'"').onclick = () => {
+        if (!confirm('"'"'Reset all Chimera data?'"'"')) return;
+        StateManager.clearAll();
+        location.reload();
+      };
+    }
+
+    (function init() {
+      if (state.genesisComplete) {
+        launchMainApp();
+      } else {
+        runTerminalStage();
+        setupCreationStage();
+      }
+    })();
+  </script>
+</body>
+</html>
+HTML'
+/workspace/Project-chimera$ /bin/bash -lc 'python - <<'"'"'PY'"'"'
+from pathlib import Path
+p=Path('"'"'index.html'"'"')
+text=p.read_text()
+required=['"'"'chimeraGenesisComplete'"'"','"'"'StateManager'"'"','"'"'calculateStreak'"'"','"'"'profile-view'"'"','"'"'Change Profile Picture'"'"','"'"'LEVEL UP!'"'"']
+missing=[r for r in required if r not in text]
+print('"'"'missing'"'"',missing)
+print('"'"'lines'"'"',len(text.splitlines()))
+PY'
+missing []
+lines 856
+/workspace/Project-chimera$ /bin/bash -lc 'python -m http.server 4173 >/tmp/chimera_server.log 2>&1 & echo $!'
+3655
+/workspace/Project-chimera$ /bin/bash -lc 'kill 3655 || true; git status --short'
+M index.html
+/workspace/Project-chimera$ /bin/bash -lc 'nl -ba index.html | sed -n '"'"'1,260p'"'"''
+1	<!DOCTYPE html>
+     2	<html lang="en">
+     3	<head>
+     4	  <meta charset="UTF-8" />
+     5	  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+     6	  <title>Project Chimera</title>
+     7	  <style>
+     8	    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=VT323&display=swap');
+     9	
+    10	    :root {
+    11	      --bg: #070b12;
+    12	      --panel: #101928;
+    13	      --panel-soft: #152238;
+    14	      --line: #2e4362;
+    15	      --text: #eaf2ff;
+    16	      --muted: #95afd8;
+    17	      --accent: #64c6ff;
+    18	      --accent-2: #8fffba;
+    19	      --danger: #ff5d6d;
+    20	      --ok: #6cff8b;
+    21	      --xp: #73bbff;
+    22	      --pixel: 'VT323', monospace;
+    23	      --ui: 'Orbitron', sans-serif;
+    24	    }
+    25	
+    26	    * { box-sizing: border-box; }
+    27	    body {
+    28	      margin: 0;
+    29	      overflow: hidden;
+    30	      min-height: 100vh;
+    31	      background: radial-gradient(circle at 20% 20%, #111a2a 0%, #070b12 45%, #04060a 100%);
+    32	      color: var(--text);
+    33	      font-family: var(--ui);
+    34	    }
+    35	
+    36	    .stage, .view { display: none; }
+    37	    .stage.active, .view.active { display: block; }
+    38	
+    39	    .scanlines::before {
+    40	      content: "";
+    41	      pointer-events: none;
+    42	      position: fixed;
+    43	      inset: 0;
+    44	      background: repeating-linear-gradient(
+    45	        transparent 0,
+    46	        transparent 2px,
+    47	        rgba(255,255,255,0.03) 3px,
+    48	        transparent 4px
+    49	      );
+    50	      z-index: 999;
+    51	      mix-blend-mode: soft-light;
+    52	    }
+    53	
+    54	    /* Stage 1 */
+    55	    #terminal-stage {
+    56	      height: 100vh;
+    57	      background: #0a0a0a;
+    58	      color: #33ff66;
+    59	      padding: 8vh 8vw;
+    60	      position: relative;
+    61	      font-family: var(--pixel);
+    62	      font-size: 2rem;
+    63	      letter-spacing: 1px;
+    64	    }
+    65	    #terminal-instruction { color: #91ffb2; opacity: .9; margin-bottom: 30px; }
+    66	    #terminal-output { white-space: pre-line; line-height: 1.2; min-height: 260px; text-shadow: 0 0 8px #27ff60; }
+    67	    .cursor {
+    68	      display: inline-block;
+    69	      width: 12px;
+    70	      height: 24px;
+    71	      background: #33ff66;
+    72	      animation: blink 1s steps(1) infinite;
+    73	      vertical-align: middle;
+    74	      margin-left: 6px;
+    75	    }
+    76	    @keyframes blink { 50% { opacity: 0; } }
+    77	
+    78	    /* Stage 2 */
+    79	    #creation-stage {
+    80	      height: 100vh;
+    81	      position: relative;
+    82	      overflow: hidden;
+    83	      background: #03050a;
+    84	    }
+    85	    .star-layer {
+    86	      position: absolute;
+    87	      inset: -20%;
+    88	      background-image: radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.8), transparent),
+    89	                        radial-gradient(2px 2px at 70% 80%, rgba(153,208,255,.9), transparent),
+    90	                        radial-gradient(1px 1px at 40% 60%, rgba(255,255,255,.6), transparent),
+    91	                        radial-gradient(1px 1px at 85% 40%, rgba(176,255,230,.7), transparent);
+    92	    }
+    93	    .star-back { animation: driftA 55s linear infinite; opacity: .4; }
+    94	    .star-mid { animation: driftB 35s linear infinite; opacity: .7; transform: scale(1.2); }
+    95	    .star-front { animation: driftC 22s linear infinite; opacity: .95; transform: scale(1.4); }
+    96	    @keyframes driftA { to { transform: translateX(-180px) translateY(90px); } }
+    97	    @keyframes driftB { to { transform: scale(1.2) translateX(-300px) translateY(110px); } }
+    98	    @keyframes driftC { to { transform: scale(1.4) translateX(-420px) translateY(190px); } }
+    99	
+   100	    #creation-panel {
+   101	      position: relative;
+   102	      z-index: 2;
+   103	      width: min(930px, 92vw);
+   104	      margin: 9vh auto;
+   105	      border: 2px solid var(--line);
+   106	      background: rgba(12, 20, 34, 0.92);
+   107	      backdrop-filter: blur(3px);
+   108	      display: grid;
+   109	      grid-template-columns: 240px 1fr;
+   110	      gap: 24px;
+   111	      padding: 24px;
+   112	      box-shadow: 0 0 30px rgba(109, 184, 255, .25);
+   113	    }
+   114	    #silhouette {
+   115	      border: 2px solid #40618d;
+   116	      min-height: 320px;
+   117	      display: grid;
+   118	      place-items: center;
+   119	      background: linear-gradient(180deg, #0a1525, #111e34);
+   120	      transition: box-shadow .3s ease, transform .3s ease;
+   121	    }
+   122	    #silhouette.glow {
+   123	      box-shadow: 0 0 25px rgba(115, 206, 255, .85);
+   124	      transform: scale(1.02);
+   125	    }
+   126	    #silhouette::after {
+   127	      content: "";
+   128	      width: 120px;
+   129	      height: 190px;
+   130	      background: linear-gradient(180deg, #33507a, #213554);
+   131	      clip-path: polygon(32% 0, 68% 0, 80% 18%, 80% 40%, 70% 60%, 70% 100%, 30% 100%, 30% 60%, 20% 40%, 20% 18%);
+   132	      border: 2px solid #77b4ff;
+   133	      filter: saturate(.8);
+   134	    }
+   135	
+   136	    .form-title { margin-top: 0; font-size: 1.2rem; letter-spacing: 1.5px; color: var(--accent); }
+   137	    .field { margin-bottom: 16px; }
+   138	    label { display: block; font-size: .75rem; color: var(--muted); margin-bottom: 6px; }
+   139	    input, select, button {
+   140	      width: 100%;
+   141	      border: 2px solid #3a557e;
+   142	      background: #071122;
+   143	      color: var(--text);
+   144	      padding: 12px;
+   145	      font-family: var(--ui);
+   146	    }
+   147	    button {
+   148	      cursor: pointer;
+   149	      background: linear-gradient(90deg, #174175, #28589b);
+   150	      font-weight: 700;
+   151	      letter-spacing: .8px;
+   152	    }
+   153	    button:hover { filter: brightness(1.1); }
+   154	
+   155	    /* Stage 3 */
+   156	    #tutorial-stage {
+   157	      height: 100vh;
+   158	      position: relative;
+   159	      padding: 18px;
+   160	      background-size: cover;
+   161	      background-position: center;
+   162	      overflow: hidden;
+   163	    }
+   164	    #tutorial-ui-shell {
+   165	      border: 2px solid rgba(205, 231, 255, .5);
+   166	      background: rgba(8, 18, 33, .78);
+   167	      height: calc(100vh - 36px);
+   168	      padding: 14px;
+   169	      display: grid;
+   170	      grid-template-rows: 70px 1fr;
+   171	      gap: 12px;
+   172	    }
+   173	    #tutorial-header, #tutorial-panels {
+   174	      border: 2px dashed rgba(147, 197, 255, .45);
+   175	      padding: 10px;
+   176	      position: relative;
+   177	    }
+   178	    #tutorial-panels { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+   179	    .tutorial-card { border: 2px solid rgba(165, 214, 255, .45); padding: 10px; }
+   180	    .highlight-target {
+   181	      box-shadow: 0 0 0 3px rgba(170,224,255,.9), 0 0 18px rgba(115,210,255,.9);
+   182	      animation: pulseHighlight 1s ease infinite;
+   183	    }
+   184	    @keyframes pulseHighlight { 50% { box-shadow: 0 0 0 1px rgba(170,224,255,.7), 0 0 30px rgba(115,210,255,.9); } }
+   185	
+   186	    /* Provided mascot structure */
+   187	    #mascot-container { z-index: 30; }
+   188	    #speech-bubble { color: white; }
+   189	    #mascot-bit { width: 120px; filter: drop-shadow(0 0 12px rgba(110,215,255,.8)); }
+   190	    .mascot-idle { animation: bob 1.5s ease-in-out infinite; }
+   191	    .fly-in { animation: flyIn 1s ease-out forwards; }
+   192	    @keyframes bob { 50% { transform: translateY(-6px);} }
+   193	    @keyframes flyIn {
+   194	      from { transform: translateX(-300px) rotate(-8deg); opacity: 0; }
+   195	      to { transform: translateX(0) rotate(0); opacity: 1; }
+   196	    }
+   197	
+   198	    /* Main app */
+   199	    #main-app { height: 100vh; padding: 14px; }
+   200	    .app-shell {
+   201	      height: 100%;
+   202	      border: 2px solid var(--line);
+   203	      background: rgba(10, 18, 31, .95);
+   204	      display: grid;
+   205	      grid-template-rows: 68px 64px 1fr;
+   206	      overflow: hidden;
+   207	    }
+   208	    header {
+   209	      display: flex;
+   210	      justify-content: space-between;
+   211	      align-items: center;
+   212	      border-bottom: 2px solid var(--line);
+   213	      padding: 0 16px;
+   214	    }
+   215	    header h1 { margin: 0; font-size: 1rem; letter-spacing: 1px; }
+   216	    #header-meta { font-size: .75rem; color: var(--muted); display: flex; gap: 12px; }
+   217	    nav {
+   218	      display: grid;
+   219	      grid-template-columns: repeat(5, 1fr);
+   220	      gap: 8px;
+   221	      border-bottom: 2px solid var(--line);
+   222	      padding: 10px;
+   223	    }
+   224	    .nav-btn {
+   225	      background: #0b1a30;
+   226	      color: #b8d8ff;
+   227	      border: 2px solid #37547e;
+   228	      padding: 10px;
+   229	      font-size: .72rem;
+   230	    }
+   231	    .nav-btn.active { border-color: var(--accent); color: white; box-shadow: inset 0 0 14px rgba(106, 185, 255,.3); }
+   232	    main { padding: 12px; overflow: hidden; }
+   233	    .view { height: 100%; overflow: auto; }
+   234	
+   235	    .dashboard-grid {
+   236	      display: grid;
+   237	      grid-template-columns: 360px 1fr;
+   238	      gap: 14px;
+   239	      height: 100%;
+   240	    }
+   241	    .panel {
+   242	      border: 2px solid #355078;
+   243	      background: var(--panel);
+   244	      padding: 14px;
+   245	    }
+   246	    .circle-wrap { display: grid; place-items: center; padding-top: 12px; }
+   247	    .progress-ring { width: 220px; height: 220px; position: relative; }
+   248	    .progress-ring svg { transform: rotate(-90deg); }
+   249	    .progress-label { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: .85rem; }
+   250	
+   251	    .stat-cards { display: grid; grid-template-columns: repeat(2,minmax(180px,1fr)); gap: 10px; }
+   252	    .stat-card { border: 2px solid #3b5985; padding: 10px; background: var(--panel-soft); }
+   253	    .mini { color: var(--muted); font-size: .7rem; }
+   254	
+   255	    .quest-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+   256	    .quest-col { border: 2px solid #355078; background: var(--panel); padding: 10px; }
+   257	    .quest-item {
+   258	      display: grid;
+   259	      grid-template-columns: auto 1fr auto;
+   260	      gap: 8px;
+/workspace/Project-chimera$ /bin/bash -lc 'nl -ba index.html | sed -n '"'"'260,620p'"'"''
+260	      gap: 8px;
+   261	      align-items: start;
+   262	      border-bottom: 1px solid #284162;
+   263	      padding: 8px 0;
+   264	    }
+   265	    .quest-desc { font-size: .68rem; color: #bdd7ff; opacity: .95; }
+   266	    .info-btn { width: 32px; height: 32px; font-weight: 700; padding: 0; }
+   267	
+   268	    #roadmap-scroll {
+   269	      display: grid;
+   270	      grid-auto-flow: column;
+   271	      grid-auto-columns: minmax(280px, 350px);
+   272	      gap: 12px;
+   273	      overflow-x: auto;
+   274	      overflow-y: hidden;
+   275	      height: 100%;
+   276	      padding-bottom: 4px;
+   277	    }
+   278	    .road-item { border: 2px solid #436791; background: #13243d; padding: 12px; }
+   279	    .road-item h3 { margin: 6px 0; font-size: .9rem; }
+   280	    .road-item p { font-size: .75rem; color: #d4e8ff; }
+   281	    .road-item ul { margin: 8px 0 0 18px; padding: 0; font-size: .72rem; color: #c4dcff; }
+   282	
+   283	    #profile-view {
+   284	      display: none;
+   285	      align-items: center;
+   286	      justify-content: center;
+   287	      height: 100%;
+   288	      position: relative;
+   289	      overflow: hidden;
+   290	    }
+   291	    #profile-view.active { display: flex; }
+   292	    .pixel-skin {
+   293	      position: absolute;
+   294	      inset: 0;
+   295	      background-image: url('https://media.giphy.com/media/3o7TKMt1VVNkHV2PaE/giphy.gif');
+   296	      background-size: cover;
+   297	      background-position: center;
+   298	      opacity: .18;
+   299	      filter: saturate(1.2) contrast(1.1);
+   300	    }
+   301	    .profile-card {
+   302	      position: relative;
+   303	      z-index: 2;
+   304	      width: min(900px, 95%);
+   305	      border: 2px solid #66a9ff;
+   306	      background: rgba(9, 18, 31, .92);
+   307	      display: grid;
+   308	      grid-template-columns: 220px 1fr;
+   309	      gap: 16px;
+   310	      padding: 16px;
+   311	    }
+   312	    .profile-pic {
+   313	      width: 170px;
+   314	      height: 170px;
+   315	      border-radius: 50%;
+   316	      border: 4px solid #7bc0ff;
+   317	      margin: 0 auto;
+   318	      background-size: cover;
+   319	      background-position: center;
+   320	      background-image: linear-gradient(45deg, #142338, #0b1524);
+   321	    }
+   322	
+   323	    .stats-list { margin-top: 10px; display: grid; gap: 8px; }
+   324	    .stat-row { border: 1px solid #3a5d86; padding: 8px; font-size: .72rem; }
+   325	    .bar { height: 9px; background: #0b1626; border: 1px solid #3d6594; margin-top: 6px; }
+   326	    .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #62bdff, #7cffc0); width: 0; }
+   327	
+   328	    .setting-row { margin-bottom: 12px; max-width: 500px; }
+   329	    .danger { background: #34101a; border-color: #a24055; }
+   330	
+   331	    .modal {
+   332	      display: none;
+   333	      position: fixed;
+   334	      inset: 0;
+   335	      background: rgba(0,0,0,.72);
+   336	      z-index: 100;
+   337	      align-items: center;
+   338	      justify-content: center;
+   339	    }
+   340	    .modal.show { display: flex; }
+   341	    .modal-card { width: min(560px, 92vw); border: 2px solid #6dafff; background: #101d31; padding: 14px; }
+   342	
+   343	    #levelup-overlay {
+   344	      position: fixed;
+   345	      inset: 0;
+   346	      background: radial-gradient(circle, rgba(164,230,255,.28), rgba(0,0,0,.9));
+   347	      display: none;
+   348	      z-index: 200;
+   349	      align-items: center;
+   350	      justify-content: center;
+   351	      text-align: center;
+   352	      animation: levelPulse 1.2s ease;
+   353	    }
+   354	    #levelup-overlay.show { display: flex; }
+   355	    #levelup-overlay h2 { font-size: 3rem; margin: 0 0 12px; color: #b9e9ff; text-shadow: 0 0 20px #68d2ff; }
+   356	    @keyframes levelPulse { from { opacity: 0; transform: scale(1.05);} to { opacity: 1; transform: scale(1);} }
+   357	
+   358	    @media (max-width: 900px) {
+   359	      #creation-panel { grid-template-columns: 1fr; margin-top: 6vh; }
+   360	      .dashboard-grid { grid-template-columns: 1fr; }
+   361	      .quest-columns { grid-template-columns: 1fr; }
+   362	      nav { grid-template-columns: repeat(3,1fr); }
+   363	      .profile-card { grid-template-columns: 1fr; text-align: center; }
+   364	      #roadmap-scroll {
+   365	        display: block;
+   366	        overflow-y: auto;
+   367	        overflow-x: hidden;
+   368	      }
+   369	      .road-item { margin-bottom: 10px; }
+   370	    }
+   371	  </style>
+   372	</head>
+   373	<body class="scanlines">
+   374	  <section id="terminal-stage" class="stage active">
+   375	    <div id="terminal-instruction">CLICK ANYWHERE TO INITIALIZE THE GENESIS SEQUENCE</div>
+   376	    <div id="terminal-output"></div><span class="cursor"></span>
+   377	  </section>
+   378	
+   379	  <section id="creation-stage" class="stage">
+   380	    <div class="star-layer star-back"></div>
+   381	    <div class="star-layer star-mid"></div>
+   382	    <div class="star-layer star-front"></div>
+   383	
+   384	    <div id="creation-panel">
+   385	      <div id="silhouette"></div>
+   386	      <form id="creation-form">
+   387	        <h2 class="form-title">Character Creation Sanctum</h2>
+   388	        <div class="field">
+   389	          <label for="codename">Codename</label>
+   390	          <input id="codename" maxlength="20" required placeholder="Enter codename" />
+   391	        </div>
+   392	        <div class="field">
+   393	          <label for="relationship">Relationship Status</label>
+   394	          <select id="relationship">
+   395	            <option value="solo">Solo</option>
+   396	            <option value="partnered">Partnered</option>
+   397	          </select>
+   398	        </div>
+   399	        <button type="submit">COMMENCE PROTOCOL</button>
+   400	      </form>
+   401	    </div>
+   402	  </section>
+   403	
+   404	  <section id="tutorial-stage" class="stage">
+   405	    <div id="tutorial-ui-shell">
+   406	      <div id="tutorial-header">Header + XP + Streak will appear here.</div>
+   407	      <div id="tutorial-panels">
+   408	        <div id="tutorial-dashboard" class="tutorial-card">Dashboard view preview</div>
+   409	        <div id="tutorial-nav" class="tutorial-card">Navigation + quests preview</div>
+   410	      </div>
+   411	    </div>
+   412	
+   413	    <div id="mascot-container" style="position: absolute; bottom: 40px; left: 20px; display: flex; flex-direction: column; align-items: center;">
+   414	      <div id="speech-bubble" style="display: none; margin-bottom: 10px; width: 250px; padding: 15px; background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAZElEQVR42mNgoBv4z8DA8J+BhYHhPzT+//8fYGBgYJwHYrD4j8QGxv8ZGBiMDAwM/0dGxv9hYGBg+E8wMDAwMDD8n4GBgYHhP0MDAwPDf2A4gA6MwMDA8J+BgYGB4T8DAwMDAx8AAAwJ3h9HnqjNQAAAABJRU5ErkJggg=='); background-size: 100% 100%; color: white; font-family: 'VT323', monospace; font-size: 18px; text-align: center; position: relative;">
+   415	        <p id="speech-bubble-text" style="margin: 0;"></p>
+   416	      </div>
+   417	      <img id="mascot-bit" class="mascot-idle" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOEAAADhCAYAAAA+s9J6AAABQElEQVR4nO3SMQ0AAAgDIN8/9K2hAQQYfR2mQJ3P7gMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPBvAc8AAQABkN8U7QAAAABJRU5ErkJggg==" alt="Bit" style="width:120px;" />
+   418	    </div>
+   419	  </section>
+   420	
+   421	  <section id="main-app" class="stage">
+   422	    <div class="app-shell">
+   423	      <header>
+   424	        <h1>PROJECT CHIMERA</h1>
+   425	        <div id="header-meta"><span id="header-codename">CODENAME: --</span><span id="header-level">LVL 1</span><span id="header-streak">STREAK 0</span></div>
+   426	      </header>
+   427	      <nav>
+   428	        <button class="nav-btn active" data-view="dashboard-view">Dashboard</button>
+   429	        <button class="nav-btn" data-view="quests-view">Quests</button>
+   430	        <button class="nav-btn" data-view="roadmap-view">Roadmap</button>
+   431	        <button class="nav-btn" data-view="profile-view">Profile</button>
+   432	        <button class="nav-btn" data-view="settings-view">Settings</button>
+   433	      </nav>
+   434	      <main>
+   435	        <section id="dashboard-view" class="view active">
+   436	          <div class="dashboard-grid">
+   437	            <div class="panel">
+   438	              <h3>Core Progress</h3>
+   439	              <div class="circle-wrap">
+   440	                <div class="progress-ring">
+   441	                  <svg width="220" height="220">
+   442	                    <circle cx="110" cy="110" r="90" stroke="#27466e" stroke-width="16" fill="none"></circle>
+   443	                    <circle id="xp-ring" cx="110" cy="110" r="90" stroke="#7ec8ff" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="565" stroke-dashoffset="565"></circle>
+   444	                  </svg>
+   445	                  <div class="progress-label"><div><div id="dash-level">LEVEL 1</div><div class="mini" id="dash-xp">0 / 100 XP</div></div></div>
+   446	                </div>
+   447	              </div>
+   448	            </div>
+   449	            <div class="panel">
+   450	              <h3>Stats</h3>
+   451	              <div id="stat-cards" class="stat-cards"></div>
+   452	            </div>
+   453	          </div>
+   454	        </section>
+   455	
+   456	        <section id="quests-view" class="view">
+   457	          <div class="quest-columns">
+   458	            <div id="daily-quests" class="quest-col"><h3>Daily Quests</h3><div id="daily-list"></div></div>
+   459	            <div id="side-quests" class="quest-col"><h3>Side Quests</h3><div id="side-list"></div></div>
+   460	          </div>
+   461	        </section>
+   462	
+   463	        <section id="roadmap-view" class="view">
+   464	          <div id="roadmap-scroll"></div>
+   465	        </section>
+   466	
+   467	        <section id="profile-view" class="view">
+   468	          <div class="pixel-skin"></div>
+   469	          <div class="profile-card">
+   470	            <div>
+   471	              <div id="profile-picture" class="profile-pic"></div>
+   472	              <p id="profile-codename">Codename</p>
+   473	            </div>
+   474	            <div>
+   475	              <h3>Operator Profile</h3>
+   476	              <p id="profile-summary"></p>
+   477	              <div id="profile-stats" class="stats-list"></div>
+   478	            </div>
+   479	          </div>
+   480	        </section>
+   481	
+   482	        <section id="settings-view" class="view">
+   483	          <div class="panel">
+   484	            <h3>Settings</h3>
+   485	            <div class="setting-row"><button id="change-pfp-btn">Change Profile Picture</button><input id="pfp-input" type="file" accept="image/*" hidden /></div>
+   486	            <div class="setting-row"><button id="toggle-audio-btn">Toggle Sound: ON</button></div>
+   487	            <div class="setting-row"><button id="reset-btn" class="danger">Reset All Data</button></div>
+   488	          </div>
+   489	        </section>
+   490	      </main>
+   491	    </div>
+   492	  </section>
+   493	
+   494	  <div id="quest-modal" class="modal"><div class="modal-card"><h3 id="modal-title"></h3><p id="modal-body"></p><button id="close-modal">Close</button></div></div>
+   495	
+   496	  <div id="levelup-overlay"><div><h2>LEVEL UP!</h2><p id="levelup-message">Bit: Outstanding growth, Operator.</p></div></div>
+   497	
+   498	  <script>
+   499	    const StateManager = {
+   500	      getState(key, defaultValue) {
+   501	        try {
+   502	          const raw = localStorage.getItem(key);
+   503	          return raw !== null ? JSON.parse(raw) : defaultValue;
+   504	        } catch (_) {
+   505	          return defaultValue;
+   506	        }
+   507	      },
+   508	      setState(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
+   509	      clearAll() { localStorage.clear(); }
+   510	    };
+   511	
+   512	    const questData = [
+   513	      { id: 'q1', name: 'Hydration Protocol', type: 'daily', xpReward: 25, statType: 'discipline', description: 'Drink at least 2 liters of water and log completion.' },
+   514	      { id: 'q2', name: 'Motion Burst', type: 'daily', xpReward: 35, statType: 'physique', description: 'Perform a 20-minute movement session: walk, run, or mobility flow.' },
+   515	      { id: 'q3', name: 'Deep Work Block', type: 'daily', xpReward: 40, statType: 'intellect', description: 'Complete one uninterrupted 45-minute focus block on your primary objective.' },
+   516	      { id: 'q4', name: 'Reflection Log', type: 'daily', xpReward: 20, statType: 'awareness', description: 'Write a short reflection on wins, setbacks, and next action.' },
+   517	      { id: 'q5', name: 'Social Ping', type: 'daily', xpReward: 15, statType: 'charisma', description: 'Send one thoughtful message to a friend, mentor, or ally.' },
+   518	      { id: 'q6', name: 'Build a Habit Stack', type: 'side', xpReward: 75, statType: 'discipline', description: 'Design and execute a 3-step morning or evening routine for two days.' },
+   519	      { id: 'q7', name: 'Skill Forge', type: 'side', xpReward: 100, statType: 'intellect', description: 'Study and apply one advanced concept related to your craft.' },
+   520	      { id: 'q8', name: 'Courage Challenge', type: 'side', xpReward: 90, statType: 'charisma', description: 'Do one action outside your comfort zone and report the result.' }
+   521	    ];
+   522	
+   523	    const roadmapItems = [
+   524	      { icon: '🧬', title: 'Phase I: Genesis', description: 'Install identity, establish repeatable routines, and track daily output.', goals: ['Codename registered', 'Daily loop activated', 'First streak initiated'] },
+   525	      { icon: '⚙️', title: 'Phase II: Stabilization', description: 'Tune workload, increase consistency, and add accountability loops.', goals: ['5+ day streak', '2 side quests complete', 'Weekly review ritual'] },
+   526	      { icon: '🚀', title: 'Phase III: Ascension', description: 'Compound gains with deeper projects and measurable stat growth.', goals: ['Level 5 milestone', 'Roadmap checkpoint review', 'Profile refinement'] }
+   527	    ];
+   528	
+   529	    const defaultProfilePicture = 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" x2="1"><stop stop-color="#1b2a43"/><stop offset="1" stop-color="#2f4c77"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="150" cy="110" r="52" fill="#7fb8ff"/><rect x="95" y="170" width="110" height="90" fill="#7fb8ff"/></svg>`);
+   530	
+   531	    const defaultState = {
+   532	      chimeraGenesisComplete: false,
+   533	      chimeraUserProfile: { codename: 'Operator', relationship: 'solo', profilePicture: defaultProfilePicture },
+   534	      chimeraTotalXP: 0,
+   535	      chimeraStatXP: { physique: 0, discipline: 0, intellect: 0, awareness: 0, charisma: 0 },
+   536	      chimeraQuestCompletions: {},
+   537	      chimeraDailyProgress: {},
+   538	      chimeraAudioEnabled: true
+   539	    };
+   540	
+   541	    const state = {
+   542	      profile: StateManager.getState('chimeraUserProfile', defaultState.chimeraUserProfile),
+   543	      totalXP: StateManager.getState('chimeraTotalXP', 0),
+   544	      statXP: StateManager.getState('chimeraStatXP', defaultState.chimeraStatXP),
+   545	      completions: StateManager.getState('chimeraQuestCompletions', {}),
+   546	      dailyProgress: StateManager.getState('chimeraDailyProgress', {}),
+   547	      genesisComplete: StateManager.getState('chimeraGenesisComplete', false),
+   548	      audioEnabled: StateManager.getState('chimeraAudioEnabled', true)
+   549	    };
+   550	
+   551	    const ui = {
+   552	      terminalStage: document.getElementById('terminal-stage'),
+   553	      creationStage: document.getElementById('creation-stage'),
+   554	      tutorialStage: document.getElementById('tutorial-stage'),
+   555	      mainApp: document.getElementById('main-app')
+   556	    };
+   557	
+   558	    const A = (() => {
+   559	      let ctx;
+   560	      function tone(f=440,d=0.08,t='square',v=0.03){
+   561	        if(!state.audioEnabled) return;
+   562	        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+   563	        const o = ctx.createOscillator(), g = ctx.createGain();
+   564	        o.type=t; o.frequency.value=f; g.gain.value=v;
+   565	        o.connect(g); g.connect(ctx.destination);
+   566	        o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d); o.stop(ctx.currentTime + d);
+   567	      }
+   568	      return { click:()=>tone(700,.05), complete:()=>{tone(920,.08);setTimeout(()=>tone(1200,.12,'triangle'),80);}, level:()=>{tone(660,.1);setTimeout(()=>tone(990,.14),100);setTimeout(()=>tone(1320,.18),220);} };
+   569	    })();
+   570	
+   571	    function saveState() {
+   572	      StateManager.setState('chimeraUserProfile', state.profile);
+   573	      StateManager.setState('chimeraTotalXP', state.totalXP);
+   574	      StateManager.setState('chimeraStatXP', state.statXP);
+   575	      StateManager.setState('chimeraQuestCompletions', state.completions);
+   576	      StateManager.setState('chimeraDailyProgress', state.dailyProgress);
+   577	      StateManager.setState('chimeraGenesisComplete', state.genesisComplete);
+   578	      StateManager.setState('chimeraAudioEnabled', state.audioEnabled);
+   579	    }
+   580	
+   581	    function getLevelInfo(totalXP) {
+   582	      let level = 1;
+   583	      let remaining = totalXP;
+   584	      while (remaining >= level * 100) { remaining -= level * 100; level++; }
+   585	      return { level, currentXPInLevel: remaining, nextLevelXP: level * 100 };
+   586	    }
+   587	
+   588	    function statLevel(statXp) {
+   589	      const lvl = Math.floor(statXp / 100) + 1;
+   590	      const current = statXp % 100;
+   591	      return { lvl, current, next: 100 };
+   592	    }
+   593	
+   594	    function dateKey(d = new Date()) { return d.toISOString().slice(0,10); }
+   595	
+   596	    function calculateStreak() {
+   597	      const today = new Date();
+   598	      today.setHours(0,0,0,0);
+   599	      let mostRecent = null;
+   600	      for (let i=0;i<365;i++) {
+   601	        const check = new Date(today);
+   602	        check.setDate(today.getDate() - i);
+   603	        const key = dateKey(check);
+   604	        if ((state.dailyProgress[key] || 0) > 0) { mostRecent = check; break; }
+   605	      }
+   606	      if (!mostRecent) return 0;
+   607	      let streak = 0;
+   608	      for (let i=0;i<365;i++) {
+   609	        const check = new Date(mostRecent);
+   610	        check.setDate(mostRecent.getDate() - i);
+   611	        const key = dateKey(check);
+   612	        if ((state.dailyProgress[key] || 0) > 0) streak++;
+   613	        else break;
+   614	      }
+   615	      return streak;
+   616	    }
+   617	
+   618	    function openStage(id) {
+   619	      document.querySelectorAll('.stage').forEach(s => s.classList.remove('active'));
+   620	      document.getElementById(id).classList.add('active');
+/workspace/Project-chimera$ /bin/bash -lc 'nl -ba index.html | sed -n '"'"'620,900p'"'"''
+620	      document.getElementById(id).classList.add('active');
+   621	    }
+   622	
+   623	    function runTerminalStage() {
+   624	      const lines = ['> INITIALIZATING CHIMERA PROTOCOL...', '> SCANNING FOR SUBJECT...', '> SUBJECT FOUND. AWAITING INPUT..'];
+   625	      const out = document.getElementById('terminal-output');
+   626	      let started = false;
+   627	      ui.terminalStage.addEventListener('click', async () => {
+   628	        if (started) return;
+   629	        started = true;
+   630	        document.getElementById('terminal-instruction').textContent = '';
+   631	        for (const line of lines) {
+   632	          await typeLine(out, line + '\n');
+   633	          await wait(450);
+   634	        }
+   635	        await wait(500);
+   636	        openStage('creation-stage');
+   637	      });
+   638	    }
+   639	
+   640	    async function typeLine(el, text) {
+   641	      for (const c of text) {
+   642	        el.textContent += c;
+   643	        await wait(25);
+   644	      }
+   645	    }
+   646	    const wait = ms => new Promise(r => setTimeout(r, ms));
+   647	
+   648	    function setupCreationStage() {
+   649	      const form = document.getElementById('creation-form');
+   650	      const codename = document.getElementById('codename');
+   651	      const relationship = document.getElementById('relationship');
+   652	      const silhouette = document.getElementById('silhouette');
+   653	      codename.addEventListener('input', () => silhouette.classList.toggle('glow', codename.value.trim().length > 0));
+   654	      form.addEventListener('submit', (e) => {
+   655	        e.preventDefault();
+   656	        state.profile.codename = codename.value.trim() || 'Operator';
+   657	        state.profile.relationship = relationship.value;
+   658	        saveState();
+   659	        beginTutorial();
+   660	      });
+   661	    }
+   662	
+   663	    async function beginTutorial() {
+   664	      openStage('tutorial-stage');
+   665	      document.body.style.backgroundImage = "url('https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExemo5Y3cybmY1N28yZWZmdzdjOWZtZnVvaWlobDFqcXBpd2Vmb2dkcyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/LoBwYBdIztLgIYujMC/giphy.gif')";
+   666	      document.body.style.backgroundSize = 'cover';
+   667	      document.body.style.backgroundPosition = 'center';
+   668	      const bubble = document.getElementById('speech-bubble');
+   669	      const text = document.getElementById('speech-bubble-text');
+   670	      const mascot = document.getElementById('mascot-bit');
+   671	      mascot.classList.add('fly-in');
+   672	      bubble.style.display = 'block';
+   673	      const steps = [
+   674	        { target: 'tutorial-header', msg: 'Yo, I\'m Bit. This header tracks codename, level, and streak.' },
+   675	        { target: 'tutorial-dashboard', msg: 'This zone is your command dashboard. Monitor progress and stats.' },
+   676	        { target: 'tutorial-nav', msg: 'Use navigation to switch views. Questing drives your evolution.' },
+   677	        { target: null, msg: 'Tutorial complete. Entering main application...' }
+   678	      ];
+   679	      for (const step of steps) {
+   680	        document.querySelectorAll('.highlight-target').forEach(el => el.classList.remove('highlight-target'));
+   681	        if (step.target) document.getElementById(step.target).classList.add('highlight-target');
+   682	        text.textContent = '';
+   683	        await typeLine(text, step.msg);
+   684	        await wait(1400);
+   685	      }
+   686	      state.genesisComplete = true;
+   687	      saveState();
+   688	      launchMainApp();
+   689	    }
+   690	
+   691	    function launchMainApp() {
+   692	      document.body.style.backgroundImage = '';
+   693	      openStage('main-app');
+   694	      renderRoadmap();
+   695	      renderQuests();
+   696	      bindNav();
+   697	      bindSettings();
+   698	      updateUI();
+   699	    }
+   700	
+   701	    function bindNav() {
+   702	      document.querySelectorAll('.nav-btn').forEach(btn => {
+   703	        btn.onclick = () => {
+   704	          A.click();
+   705	          document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+   706	          btn.classList.add('active');
+   707	          const target = btn.dataset.view;
+   708	          document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+   709	          document.getElementById(target).classList.add('active');
+   710	        };
+   711	      });
+   712	    }
+   713	
+   714	    function renderRoadmap() {
+   715	      const wrap = document.getElementById('roadmap-scroll');
+   716	      wrap.innerHTML = roadmapItems.map(item => `
+   717	        <article class="road-item">
+   718	          <div>${item.icon}</div>
+   719	          <h3>${item.title}</h3>
+   720	          <p>${item.description}</p>
+   721	          <ul>${item.goals.map(g => `<li>${g}</li>`).join('')}</ul>
+   722	        </article>
+   723	      `).join('');
+   724	    }
+   725	
+   726	    function questCard(q) {
+   727	      const checked = !!state.completions[q.id];
+   728	      return `
+   729	        <div class="quest-item">
+   730	          <input type="checkbox" data-quest="${q.id}" ${checked ? 'checked' : ''}>
+   731	          <div>
+   732	            <div>${q.name} <span class="mini">(+${q.xpReward} XP)</span></div>
+   733	            <div class="quest-desc">${q.description}</div>
+   734	          </div>
+   735	          <button class="info-btn" data-info="${q.id}">i</button>
+   736	        </div>
+   737	      `;
+   738	    }
+   739	
+   740	    function renderQuests() {
+   741	      document.getElementById('daily-list').innerHTML = questData.filter(q => q.type === 'daily').map(questCard).join('');
+   742	      document.getElementById('side-list').innerHTML = questData.filter(q => q.type === 'side').map(questCard).join('');
+   743	
+   744	      document.querySelectorAll('input[data-quest]').forEach(box => {
+   745	        box.onchange = () => onQuestToggle(box.dataset.quest, box.checked);
+   746	      });
+   747	      document.querySelectorAll('button[data-info]').forEach(btn => {
+   748	        btn.onclick = () => openQuestModal(btn.dataset.info);
+   749	      });
+   750	    }
+   751	
+   752	    function onQuestToggle(id, checked) {
+   753	      const q = questData.find(x => x.id === id);
+   754	      if (!q) return;
+   755	      const wasChecked = !!state.completions[id];
+   756	      if (checked === wasChecked) return;
+   757	
+   758	      state.completions[id] = checked;
+   759	      const delta = checked ? q.xpReward : -q.xpReward;
+   760	      const prevLevel = getLevelInfo(state.totalXP).level;
+   761	      state.totalXP = Math.max(0, state.totalXP + delta);
+   762	      state.statXP[q.statType] = Math.max(0, (state.statXP[q.statType] || 0) + delta);
+   763	
+   764	      const today = dateKey();
+   765	      state.dailyProgress[today] = Math.max(0, (state.dailyProgress[today] || 0) + (checked ? 1 : -1));
+   766	
+   767	      if (checked) A.complete();
+   768	      const newLevel = getLevelInfo(state.totalXP).level;
+   769	      if (newLevel > prevLevel) showLevelUp(newLevel);
+   770	
+   771	      saveState();
+   772	      updateUI();
+   773	      renderQuests();
+   774	    }
+   775	
+   776	    function openQuestModal(id) {
+   777	      const q = questData.find(x => x.id === id);
+   778	      if (!q) return;
+   779	      document.getElementById('modal-title').textContent = `${q.name} · ${q.xpReward} XP`;
+   780	      document.getElementById('modal-body').textContent = `${q.description} (Stat Focus: ${q.statType})`;
+   781	      document.getElementById('quest-modal').classList.add('show');
+   782	    }
+   783	
+   784	    document.getElementById('close-modal').onclick = () => document.getElementById('quest-modal').classList.remove('show');
+   785	
+   786	    function showLevelUp(level) {
+   787	      A.level();
+   788	      const overlay = document.getElementById('levelup-overlay');
+   789	      document.getElementById('levelup-message').textContent = `Bit: Incredible. You've reached Level ${level}!`;
+   790	      overlay.classList.add('show');
+   791	      setTimeout(() => overlay.classList.remove('show'), 1700);
+   792	    }
+   793	
+   794	    function updateUI() {
+   795	      const info = getLevelInfo(state.totalXP);
+   796	      const streak = calculateStreak();
+   797	      document.getElementById('header-codename').textContent = `CODENAME: ${state.profile.codename}`;
+   798	      document.getElementById('header-level').textContent = `LVL ${info.level}`;
+   799	      document.getElementById('header-streak').textContent = `STREAK ${streak}`;
+   800	      document.getElementById('dash-level').textContent = `LEVEL ${info.level}`;
+   801	      document.getElementById('dash-xp').textContent = `${info.currentXPInLevel} / ${info.nextLevelXP} XP`;
+   802	
+   803	      const ring = document.getElementById('xp-ring');
+   804	      const c = 565;
+   805	      ring.style.strokeDashoffset = String(c - ((info.currentXPInLevel / info.nextLevelXP) * c));
+   806	
+   807	      const stats = Object.entries(state.statXP);
+   808	      document.getElementById('stat-cards').innerHTML = stats.map(([k,v]) => `<div class="stat-card"><div>${k.toUpperCase()}</div><div class="mini">${v} XP</div></div>`).join('');
+   809	
+   810	      document.getElementById('profile-picture').style.backgroundImage = `url('${state.profile.profilePicture || defaultProfilePicture}')`;
+   811	      document.getElementById('profile-codename').textContent = state.profile.codename;
+   812	      document.getElementById('profile-summary').textContent = `Level ${info.level} • Total XP ${state.totalXP} • Current streak ${streak} days`;
+   813	      document.getElementById('profile-stats').innerHTML = stats.map(([k,v]) => {
+   814	        const s = statLevel(v);
+   815	        return `<div class="stat-row"><strong>${k.toUpperCase()}</strong> · Lvl ${s.lvl}<div class="bar"><span style="width:${s.current}%"></span></div><div class="mini">${s.current}/${s.next} XP to next stat level</div></div>`;
+   816	      }).join('');
+   817	
+   818	      document.getElementById('toggle-audio-btn').textContent = `Toggle Sound: ${state.audioEnabled ? 'ON' : 'OFF'}`;
+   819	    }
+   820	
+   821	    function bindSettings() {
+   822	      document.getElementById('change-pfp-btn').onclick = () => document.getElementById('pfp-input').click();
+   823	      document.getElementById('pfp-input').addEventListener('change', (e) => {
+   824	        const file = e.target.files?.[0];
+   825	        if (!file) return;
+   826	        const reader = new FileReader();
+   827	        reader.onload = () => {
+   828	          state.profile.profilePicture = reader.result;
+   829	          saveState();
+   830	          updateUI();
+   831	        };
+   832	        reader.readAsDataURL(file);
+   833	      });
+   834	      document.getElementById('toggle-audio-btn').onclick = () => {
+   835	        state.audioEnabled = !state.audioEnabled;
+   836	        saveState();
+   837	        updateUI();
+   838	      };
+   839	      document.getElementById('reset-btn').onclick = () => {
+   840	        if (!confirm('Reset all Chimera data?')) return;
+   841	        StateManager.clearAll();
+   842	        location.reload();
+   843	      };
+   844	    }
+   845	
+   846	    (function init() {
+   847	      if (state.genesisComplete) {
+   848	        launchMainApp();
+   849	      } else {
+   850	        runTerminalStage();
+   851	        setupCreationStage();
+   852	      }
+   853	    })();
+   854	  </script>
+   855	</body>
+   856	</html>
